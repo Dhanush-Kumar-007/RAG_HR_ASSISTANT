@@ -2,3 +2,5 @@ pypdf
 openai
 pinecone
 dotenv
+google-genai
+Flask

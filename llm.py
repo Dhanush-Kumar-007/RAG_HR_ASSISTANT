@@ -1,10 +1,11 @@
-from openai import OpenAI
+from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 import os
 
 load_dotenv()
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 def query_llm_with_context(query: str, context: str):
     system_content = """You are a helpful assistant for answering user queries based on provided context. 
@@ -12,12 +13,12 @@ def query_llm_with_context(query: str, context: str):
     If the context does not contain enough information to answer the query, 
     let the user know that you cannot provide an answer based on the given context.
     """
-    response = client.chat.completions.create(
-        model="gpt-3.5-turbo",
-        messages=[
-            {"role": "system", "content": system_content},
-            {"role": "user", "content": f"Query: {query}\n\nContext:\n{context}"}
-        ],
-        temperature=0.4
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=f"Query: {query}\n\nContext:\n{context}",
+        config=types.GenerateContentConfig(
+            system_instruction=system_content,
+            temperature=0.4
+        )
     )
-    return response.choices[0].message.content
+    return response.text

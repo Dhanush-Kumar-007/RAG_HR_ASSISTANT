@@ -1,35 +1,44 @@
-from openai import OpenAI
+from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 import os
 from typing import List
 
 # Load environment variables from .env file
 load_dotenv()   
-# Initialize OpenAI client
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-EMBEDDING_MODEL = "text-embedding-3-small"  # 1536-dimension vectors
+# Initialize Gemini client
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+EMBEDDING_MODEL = "gemini-embedding-2"  # Scaled to 768-dimension vectors
 
 
 def embed_chunks(chunks: List[str]) -> List[List[float]]:
-    """Embeds chunks using OpenAI's embedding model."""
+    """Embeds chunks using Google Gemini's embedding model."""
     embeddings = []
     for chunk in chunks:
-        response = client.embeddings.create(
-            input=chunk,
-            model=EMBEDDING_MODEL
+        response = client.models.embed_content(
+            model=EMBEDDING_MODEL,
+            contents=chunk,
+            config=types.EmbedContentConfig(
+                task_type="RETRIEVAL_DOCUMENT",
+                output_dimensionality=768
+            )
         )
-        embeddings.append(response.data[0].embedding)
+        embeddings.append(response.embeddings[0].values)
 
     return embeddings
 
 
 def embed_User_query(query: str) -> List[float]:
-    """Embeds a user query using OpenAI's embedding model."""
-    response = client.embeddings.create(
-        input=query,
-        model=EMBEDDING_MODEL
+    """Embeds a user query using Google Gemini's embedding model."""
+    response = client.models.embed_content(
+        model=EMBEDDING_MODEL,
+        contents=query,
+        config=types.EmbedContentConfig(
+            task_type="RETRIEVAL_QUERY",
+            output_dimensionality=768
+        )
     )
-    return response.data[0].embedding
+    return response.embeddings[0].values
 
 
 

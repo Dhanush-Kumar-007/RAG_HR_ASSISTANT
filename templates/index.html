@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HR Policy RAG Chatbot</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+    <div class="container">
+        <h1>HR Policy RAG Chatbot</h1>
+        <div id="chat-box" class="chat-box">
+            <!-- Messages will be injected here -->
+        </div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="Ask a question..." autocomplete="off" />
+            <button id="send-btn">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        function addMessage(content, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${sender}`;
+            msgDiv.innerHTML = content.replace(/\n/g, '<br/>');
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendQuery() {
+            const query = userInput.value.trim();
+            if (!query) return;
+            addMessage(query, 'user');
+            userInput.value = '';
+            addMessage('⏳ Thinking...', 'bot');
+            try {
+                const response = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query })
+                });
+                const data = await response.json();
+                const reply = data.response || data.error || 'No response';
+                // Replace the thinking placeholder
+                const placeholder = document.querySelector('.message.bot:last-child');
+                if (placeholder) placeholder.remove();
+                addMessage(reply, 'bot');
+            } catch (e) {
+                const placeholder = document.querySelector('.message.bot:last-child');
+                if (placeholder) placeholder.remove();
+                addMessage('Error communicating with server.', 'bot');
+            }
+        }
+
+        sendBtn.addEventListener('click', sendQuery);
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendQuery();
+        });
+    </script>
+</body>
+</html>
