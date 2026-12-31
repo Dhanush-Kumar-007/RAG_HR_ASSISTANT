@@ -1,22 +1,37 @@
-from embedder import embed_User_query
-from vectorstore import search_in_pinecone
-from llm import query_llm_with_context
+import logging
 import os
+from time import perf_counter
 
-def process_user_query(query: str) -> str:
-    """Process a user query and return the LLM response.
+UNKNOWN = "I cannot answer from the available policy excerpts."
 
-    This function is used both by the CLI loop and the Flask API.
-    """
-    # Embed the user's query to create a vector representation
-    query_vector = embed_User_query(query)
-    # Search the vector DB to find top matching chunks related to the user's question
-    matched_chunks = search_in_pinecone(query_vector)
-    # Format the context chunks as a single cohesive string
-    context_str = "\n\n".join(matched_chunks)
-    # Send the user query and the search results (query + context) to the LLM for generating a response
-    generated_response = query_llm_with_context(query, context_str)
-    return generated_response
+def retrieve(query):
+    from embedder import embed_User_query
+    from vectorstore import search_in_pinecone
+    return search_in_pinecone(embed_User_query(query))
+
+def generate(query, context):
+    from llm import query_llm_with_context
+    return query_llm_with_context(query, context)
+
+def process_user_query(query: str, search=retrieve, answer=generate) -> str:
+    start = perf_counter()
+    passages = []
+    status = "error"
+    try:
+        passages = [s.strip() for s in search(query) if s and s.strip()][:4]
+        if not passages:
+            status = "empty"
+            return UNKNOWN
+        context = "\n\n".join(f"[{i}] {s}" for i, s in enumerate(passages, 1))
+        response = answer(query, context)
+        if not response or not response.strip():
+            status = "empty_answer"
+            return UNKNOWN
+        status = "ok"
+        return response
+    finally:
+        logging.getLogger(__name__).info("rag status=%s chunks=%d latency_ms=%.2f",
+            status, len(passages), (perf_counter()-start)*1000)
 
 if __name__ == "__main__":
     if os.getenv("ENABLE_CLI", "true").lower() == "true":
